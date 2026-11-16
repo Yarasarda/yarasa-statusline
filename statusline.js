@@ -75,7 +75,9 @@ process.stdin.on('end', () => {
       const s = JSON.parse(fs.readFileSync(f, 'utf8'));
       if (Date.now() - s.t > 15000) return [];
       const done = ['completed', 'failed', 'killed', 'stopped', 'cancelled', 'error'];
-      return s.tasks.filter(t => !done.includes(String(t.status || '').toLowerCase()));
+      // Running first, then finished ones (shown dimmed with a check).
+      const all = s.tasks.map(t => ({ ...t, done: done.includes(String(t.status || '').toLowerCase()) }));
+      return all.filter(t => !t.done).concat(all.filter(t => t.done));
     } catch { return []; }
   })();
 
@@ -90,7 +92,8 @@ process.stdin.on('end', () => {
   }
   if (d.agent?.name) l1.push(`${fg(C.yellow, '◆')} ${fg(C.yellow, d.agent.name, true)}`);
   if (agents.length) {
-    l1.push(`${fg(C.orange, '⚙')} ${fg(C.orange, agents.length, true)} ${dim(agents.length === 1 ? 'agent' : 'agents')}`);
+    const running = agents.filter(a => !a.done).length;
+    l1.push(`${fg(C.orange, '⚙')} ${fg(C.orange, running, true)}${running < agents.length ? dim('/' + agents.length) : ''} ${dim(agents.length === 1 ? 'agent' : 'agents')}`);
   }
   l1.push(`${fg(C.blue, '▸')} ${fg(C.blue, path.basename(cwd) || cwd, true)}`);
 
@@ -192,21 +195,16 @@ process.stdin.on('end', () => {
   }).join('');
   bat.push(stars);
   // Line 4 only exists when there are rate limits (subscription plans)
-  // Running subagents get their own line(s) under the limits: every name, wrapped to the terminal width.
+  // Every subagent gets its own line under the limits: running ones spin, finished ones are dimmed with a check.
   const agentLines = [];
-  if (agents.length) {
+  for (const a of agents) {
     const spin = ['◐', '◓', '◑', '◒'][tick % 4];
-    const width = Math.max(40, (process.stdout.columns || +process.env.COLUMNS || 120) - 20);
-    let cur = [], len = 0;
-    for (const a of agents) {
-      const name = String(a.name || a.agentType || 'agent');
-      const n = name.length > 28 ? name.slice(0, 27) + '…' : name;
-      const tk = typeof a.tokens === 'number' ? kfmt(a.tokens) : '';
-      if (cur.length && len + n.length + tk.length + 5 > width) { agentLines.push(cur.join(dim(' · '))); cur = []; len = 0; }
-      cur.push(`${fg(C.orange, spin)} ${fg(C.text, n)}${tk ? ' ' + dim(tk) : ''}`);
-      len += n.length + tk.length + 6;
-    }
-    if (cur.length) agentLines.push(cur.join(dim(' · ')));
+    const name = String(a.name || a.agentType || 'agent');
+    const n = name.length > 60 ? name.slice(0, 59) + '…' : name;
+    const tk = typeof a.tokens === 'number' ? kfmt(a.tokens) : '';
+    agentLines.push(a.done
+      ? `${fg(C.green, '✓')} ${dim(n)}${tk ? ' ' + dim(tk) : ''}`
+      : `${fg(C.orange, spin)} ${fg(C.text, n)}${tk ? ' ' + dim(tk) : ''}`);
   }
   const lines = [l1.join(sep), l2, l3.join(sep), l4.join(sep)].filter((l, i) => i < 3 || l).concat(agentLines);
   while (bat.length < lines.length) bat.push(' '.repeat(13));
