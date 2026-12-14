@@ -1,6 +1,6 @@
 // Runs a Gemini agent through the Antigravity CLI (agy) and records it so statusline.js can show it.
 // Usage: node gemini-agent.js "<short name>" <output file> [--cwd <dir>] [--model <m>] [--write] -- "<prompt>"
-//   A prompt of "@file" is read from that file. --write lets agy edit files (accept-edits); otherwise plan mode (read-only).
+//   A prompt of "@file" is read from that file. --write lets agy edit files (accept-edits); otherwise default mode (reads in the workspace, asks for nothing).
 // Registry: %TEMP%/gemini-agents.json  [{id,name,pid,status,start,end,out}]
 const fs = require('fs');
 const os = require('os');
@@ -37,8 +37,8 @@ const finalPrompt = prompt.length > 6000
   ? `Your task instructions are in this file; read it first and follow it exactly: ${pf}`
   : prompt;
 
-const argv = ['--model', model, '--mode', write ? 'accept-edits' : 'plan', '--add-dir', cwd, '--add-dir', os.tmpdir(), '-p', finalPrompt];
-if (write) argv.unshift('--dangerously-skip-permissions');
+const argv = ['--model', model, '--add-dir', cwd, '--add-dir', os.tmpdir(), '-p', finalPrompt];
+if (write) argv.unshift('--mode', 'accept-edits');
 const outStream = fs.createWriteStream(out);
 const child = spawn('agy', argv, { cwd, shell: false, windowsHide: true });
 update(l => l.push({ id, name: `Gemini: ${name}`, pid: child.pid, status: 'running', start: Date.now(), out }));

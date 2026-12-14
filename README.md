@@ -40,7 +40,7 @@ Requires [Node.js](https://nodejs.org) and `git`. No other dependencies.
 node ~/.claude/gemini-agent.js "review audio" out.txt --cwd ./project -- "Listen to sfx/alarm.wav and ..."
 ```
 
-`--write` lets the agent edit files (accept-edits); without it the agent runs in plan mode (read-only). `--model` picks the model (default `gemini-4-neon-high`, or `GEMINI_AGENT_MODEL`).
+`--write` lets the agent edit files (accept-edits); without it the agent runs in the default mode. `--model` picks the model (default `gemini-4-neon-high`, or `GEMINI_AGENT_MODEL`).
 
 3. Restart Claude Code.
 
