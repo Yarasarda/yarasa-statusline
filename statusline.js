@@ -80,6 +80,16 @@ process.stdin.on('end', () => {
       return all.filter(t => !t.done).concat(all.filter(t => t.done));
     } catch { return []; }
   })();
+  // Gemini (agy) agents, recorded by gemini-agent.js. A dead process counts as finished; finished ones stay 10 min.
+  try {
+    const alive = pid => { try { process.kill(pid, 0); return true; } catch { return false; } };
+    const g = JSON.parse(fs.readFileSync(path.join(os.tmpdir(), 'gemini-agents.json'), 'utf8'));
+    const now = Date.now();
+    const rows = g.map(a => ({ name: a.name, gemini: true, done: a.status !== 'running' || !alive(a.pid), end: a.end }))
+      .filter(a => !a.done || now - (a.end || now) < 10 * 60e3);
+    agents.unshift(...rows.filter(a => !a.done));
+    agents.push(...rows.filter(a => a.done));
+  } catch {}
 
   // --- Line 1: model, effort, agents, folder ---
   const effortColor = { low: C.cyan, medium: C.blue, high: C.purple, xhigh: C.pink, max: C.red };
@@ -204,6 +214,7 @@ process.stdin.on('end', () => {
     const tk = typeof a.tokens === 'number' ? kfmt(a.tokens) : '';
     agentLines.push(a.done
       ? `${fg(C.green, '✓')} ${dim(n)}${tk ? ' ' + dim(tk) : ''}`
+      : a.gemini ? `${fg(C.blue, ['✦', '✧'][tick % 2])} ${fg(C.blue, n)}`
       : `${fg(C.orange, spin)} ${fg(C.text, n)}${tk ? ' ' + dim(tk) : ''}`);
   }
   const lines = [l1.join(sep), l2, l3.join(sep), l4.join(sep)].filter((l, i) => i < 3 || l).concat(agentLines);
